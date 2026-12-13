@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://www.youtube.com https://s.ytimg.com; media-src blob:; frame-src https://www.youtube.com; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>対戦メモ | スマブラSP</title>
+<style>
+:root{color-scheme:dark;--bg:#11151c;--panel:#1b2230;--ink:#eff3fc;--dim:#b3bed3;--edge:#3b4962;--accent:#a9f3d2}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}main{max-width:1230px;margin:auto;padding:24px}h1,h2,p{margin:0 0 8px}h1{font-size:clamp(24px,4vw,38px)}h2{font-size:18px}.dim,small{color:var(--dim)}.label{color:var(--accent);font-size:12px;letter-spacing:.12em;font-weight:750}.grid{display:grid;grid-template-columns:1.18fr 1fr;gap:16px;margin-top:18px}.box{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:16px;min-width:0}.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}button,input,textarea,select{font:inherit;color:inherit}button,select,textarea,input[type=file]{border:1px solid var(--edge);border-radius:8px;background:#111823;padding:7px 10px}button:not(:disabled){cursor:pointer}button:disabled{opacity:.48}.primary{background:var(--accent);color:#09241a;border-color:var(--accent);font-weight:750}.time{color:var(--accent);font-variant-numeric:tabular-nums;font-weight:700}button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}video{width:100%;max-height:59vh;aspect-ratio:16/9;background:#090c12;border-radius:8px;display:block}.url{flex:1;min-width:180px;background:#111823;border:1px solid var(--edge);border-radius:8px;padding:7px 10px}.ytstage{width:100%;min-height:200px;aspect-ratio:16/9;background:#090c12;border-radius:8px;overflow:hidden}#video,#ytStage{scroll-margin-top:12px}.ytstage iframe{width:100%;height:100%;min-height:200px;border:0}.link{color:var(--accent)}textarea{width:100%;min-height:86px;resize:vertical}.file{max-width:100%}fieldset{padding:0;border:0;margin:10px 0;min-width:0}label{display:block}.notes{list-style:none;padding:0;margin:8px 0}.notes li{padding:10px 0;border-top:1px solid var(--edge)}.notes p{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0}.notes .bar{margin:0}.status{min-height:25px;color:var(--accent);overflow-wrap:anywhere}kbd{color:var(--accent)}[hidden]{display:none!important}@media(max-width:780px){main{padding:14px}.grid{grid-template-columns:1fr}.box{padding:12px}video{max-height:55vh}}
+</style>
+</head>
+<body><main>
+<header><div class="label">SMASH ULTIMATE / VOD NOTES</div><h1>対戦メモ <small>v0.2.2</small></h1><p class="dim">録画を止めた場面にメモを残して、次の対戦前に見返す。</p><p class="dim"><small>非公式ツール。ローカル動画はアップロードしません。メモは各自のブラウザーに保存されます。</small></p></header>
+<div class="grid">
+<section class="box" aria-labelledby="videoTitle">
+<h2 id="videoTitle">1. 動画を開く</h2>
+<label for="movie" class="dim">PC内の動画（まずは MP4 / H.264）</label>
+<input class="file" id="movie" type="file" accept="video/*,.mp4,.webm,.mkv,.mov">
+<label for="ytUrl" class="dim">または YouTube リンク（ネット接続が必要）</label><form class="bar" id="ytForm"><input class="url" id="ytUrl" type="text" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off"><button>リンクを開く</button></form>
+<div id="ytStage" class="ytstage" tabindex="-1" aria-label="YouTube動画" hidden></div><a id="ytExternal" class="link" target="_blank" rel="noopener" hidden>YouTubeで開く</a>
+<p id="movieInfo" class="dim"></p>
+<video id="video" tabindex="-1" controls playsinline preload="metadata" aria-label="対戦動画"></video>
+<div class="bar"><button id="back" disabled>−5秒</button><span id="clock" class="time">00:00.0</span><button id="forward" disabled>＋5秒</button><label for="rate">速度</label><select id="rate" disabled><option value=".5">0.5倍</option><option value=".75">0.75倍</option><option value="1" selected>1倍</option><option value="1.25">1.25倍</option><option value="1.5">1.5倍</option></select></div>
+<div id="scanBox" hidden>
+<h2>画面急変候補（試験版）</h2>
+<p class="dim"><small>画面が大きく変わった場所を拾います。撃墜と断定せず、映像を見て確認してください。</small></p>
+<div class="bar"><button id="scanStart" disabled>ローカル動画を調べる</button><button id="scanStop" hidden>中止</button></div><p id="scanStatus" class="dim" role="status"></p><ol id="scanResults" class="notes"></ol>
+</div>
+<p class="dim"><small>再生できる形式はブラウザー次第です。OBS録画以外も選べます。</small></p>
+</section>
+<section class="box" aria-labelledby="notesTitle">
+<h2 id="notesTitle">2. 場面をメモする</h2>
+<button id="capture" class="primary" disabled>今の場面を記録</button> <small><kbd>M</kbd> で停止してメモ。<kbd>1</kbd>〜<kbd>5</kbd> は再生を止めずにタグだけ記録。</small>
+<form id="editor" hidden>
+<fieldset>
+<div class="bar"><span id="captured" class="time"></span><label for="category">分類</label><select id="category"></select></div>
+<label for="memo">メモ（任意）</label><textarea id="memo" maxlength="500" placeholder="例：相手のジャンプ上がりに聖水を合わせられなかった"></textarea>
+<div class="bar"><button class="primary" type="submit">保存</button><button id="cancel" type="button">キャンセル</button></div>
+</fieldset></form>
+<div class="bar"><label for="filter">表示</label><select id="filter" disabled><option value="">すべて</option></select><span id="count" class="dim">0件</span></div>
+<p id="empty" class="dim">動画を選ぶとメモを追加できます。</p>
+<ol id="notes" class="notes"></ol>
+<div class="bar"><button id="export" disabled>JSONでバックアップ</button><button id="import" disabled>JSONを読み込む</button><input id="backupFile" type="file" accept=".json,application/json" hidden></div>
+<p id="storage" class="dim"><small>バックアップに動画本体は含まれません。</small></p>
+<p id="status" class="status" role="status"></p>
+</section></div>
+</main>
+<script>
+'use strict';
+const categories=['崖狩り','ニュートラル','着地・不利展開','復帰・復帰阻止','撃墜・被撃墜','その他'];
+const $=id=>document.getElementById(id);
+const local=$('video'); let mode='local', yt=null, ytId=null, ytGeneration=0, ytScript=null, scanJob=null;
+const safe=(fn,fallback)=>{try{return fn()??fallback;}catch{return fallback;}};
+const v=new Proxy(local,{
+ get(target,p){
+  if(mode==='youtube'){
+   if(p==='duration')return safe(()=>yt.getDuration(),0);
+   if(p==='currentTime')return safe(()=>yt.getCurrentTime(),0);
+   if(p==='pause')return ()=>safe(()=>yt.pauseVideo());
+   if(p==='play')return ()=>{safe(()=>yt.playVideo());return Promise.resolve();};
+  }
+  const value=Reflect.get(target,p,target);return typeof value==='function'?value.bind(target):value;
+ },
+ set(target,p,value){
+  if(mode==='youtube'&&p==='currentTime'){safe(()=>yt.seekTo(value,true));return true;}
+  if(mode==='youtube'&&p==='playbackRate'){safe(()=>yt.setPlaybackRate(value));return true;}
+  return Reflect.set(target,p,value,target);
+ }
+});
+const ctrl=['capture','back','forward','rate','filter','export','import'];
+let videoFile=null,url=null,key=null,fingerprint=null,notes=[],draft=null,dirty=false,storageOK=true,revision=0;
+const timeLabel=sec=>{
+ const t=Math.max(0,Math.floor(sec*10+1e-6)), s=Math.floor(t/10)%60,m=Math.floor(t/600)%60,h=Math.floor(t/36000);
+ const two=n=>String(n).padStart(2,'0');
+ return (h?h+':':'')+two(m)+':'+two(s)+'.'+t%10;
+};
+const info=t=>{$('status').textContent=t;};
+const validVideo=()=>videoFile&&key&&Number.isFinite(v.duration)&&v.duration>0;
+const durationMs=()=>Math.floor(v.duration*1000);
+const meta=()=>({name:videoFile.name,size:videoFile.size,fingerprint,durationMs:durationMs()});
+function restoreRows(value){
+ if(!value||value.version!==1||!value.video||!Array.isArray(value.notes)||value.notes.length>5000) throw Error('このツールのバックアップJSONを選んでください。');
+ const cur=meta(), saved=value.video;
+ if(saved.name!==cur.name||saved.size!==cur.size||saved.fingerprint!==cur.fingerprint||!Number.isSafeInteger(saved.durationMs)||Math.abs(saved.durationMs-cur.durationMs)>250) throw Error('選択中の動画と一致しません。元の動画を開いてください。');
+ return value.notes.map(row=>{
+  if(!row||!Number.isSafeInteger(row.ms)||row.ms<0||row.ms>cur.durationMs+250||!categories.includes(row.tag)||typeof row.memo!=='string'||row.memo.length>500) throw Error('無効なメモが含まれています。現在のメモは変更していません。');
+  return {ms:Math.min(row.ms,cur.durationMs),tag:row.tag,memo:row.memo};
+ });
+}
+function bundle(){return {version:1,video:meta(),notes};}
+function storageLine(){
+ $('storage').textContent=storageOK?'ブラウザーに自動保存。別ブラウザーや別PCに移すときはJSONを保存。':'ブラウザーの自動保存が使えません。終了前にJSONを保存してください。';
+}
+function save(){
+ revision++; dirty=true;
+ try{localStorage.setItem(key,JSON.stringify(bundle()));storageOK=true;}
+ catch{storageOK=false;}
+ storageLine(); render();
+}
+function render(){
+ const list=$('notes'); list.replaceChildren();
+ const selection=$('filter').value;
+ const rows=notes.map((row,index)=>({row,index})).filter(x=>!selection||x.row.tag===selection).sort((a,b)=>a.row.ms-b.row.ms||a.index-b.index);
+ $('count').textContent=rows.length+'件 / 全'+notes.length+'件';
+ $('empty').hidden=!!rows.length;
+ $('empty').textContent=!validVideo()?'動画を選ぶとメモを追加できます。':selection?'この分類のメモはまだありません。':'まだメモがありません。';
+ for(const {row,index} of rows){
+  const li=document.createElement('li'), bar=document.createElement('div');bar.className='bar';
+  const add=(label,action,cls='')=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls;b.addEventListener('click',action);bar.append(b);};
+  add(timeLabel(row.ms/1000),()=>{v.pause();seek(row.ms/1000);showPlayer();info('この場面に移動しました。');},'time');
+  add('3秒前から',()=>{seek(row.ms/1000-3);showPlayer();v.play().catch(()=>info('再生ボタンを押してください。'));});
+  const tag=document.createElement('span');tag.textContent=row.tag;bar.append(tag);
+  add('編集',()=>{if(allowDraft())openDraft(row.ms,index);});
+  add('削除',()=>{
+   if(!allowDraft()||!confirm('このメモを削除しますか？'))return;
+   closeDraft();notes.splice(index,1);save();info('メモを削除しました。');
+  });
+  li.append(bar);
+  if(row.memo){const p=document.createElement('p');p.textContent=row.memo;li.append(p);}
+  list.append(li);
+ }
+}
+function showPlayer(){
+ const player=mode==='youtube'?$('ytStage'):local;
+ player.focus({preventScroll:true});
+ player.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});
+}
+function seek(sec){if(validVideo())v.currentTime=Math.max(0,Math.min(sec,v.duration));}
+function closeDraft(){draft=null;$('editor').hidden=true;}
+function allowDraft(){return !draft||confirm('編集中のメモを破棄しますか？');}
+function openDraft(ms,index=null){
+ draft={ms,index};const row=index===null?null:notes[index];
+ $('captured').textContent=timeLabel(ms/1000); $('category').value=row?.tag||'その他';$('memo').value=row?.memo||'';
+ $('editor').hidden=false;$('memo').focus();
+}
+function capture(){if(!validVideo()||!allowDraft())return;v.pause();openDraft(Math.min(durationMs(),Math.floor(v.currentTime*1000)));}
+for(const tag of categories){
+ $('category').add(new Option(tag,tag));$('filter').add(new Option(tag,tag));
+}
+$('movie').addEventListener('change',e=>{
+ const file=e.target.files[0];e.target.value='';
+ if(!file||!allowDraft()||(dirty&&!storageOK&&!confirm('未バックアップの変更があります。動画を切り替えますか？')))return;
+ v.pause();closeDraft();cancelScan(true);closeYouTube();mode='local';local.hidden=false;$('scanBox').hidden=false;noteReset();
+ if(url)URL.revokeObjectURL(url);
+ videoFile=file;url=URL.createObjectURL(file);v.src=url;
+ $('movieInfo').textContent=file.name;info('動画を開いています…');
+});
+function noteReset(){
+ revision++;key=null;fingerprint=null;notes=[];dirty=false;$('scanStart').disabled=true;storageOK=true;ctrl.forEach(i=>$(i).disabled=true);
+ $('filter').value='';$('clock').textContent='00:00.0';render();
+}
+async function identify(file){
+ if(!crypto.subtle) return 'modified:'+file.lastModified;
+ const bytes=65536, starts=[0,Math.max(0,Math.floor(file.size/2)-bytes/2),Math.max(0,file.size-bytes)];
+ const sample=new Blob(starts.map(start=>file.slice(start,start+bytes)));
+ const digest=await crypto.subtle.digest('SHA-256',await sample.arrayBuffer());
+ return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+}
+v.addEventListener('loadedmetadata',async()=>{
+ if(mode!=='local')return;
+ if(!videoFile||!Number.isFinite(v.duration)||v.duration<=0){info('動画の長さを読み取れませんでした。');return;}
+ const selected=videoFile;
+ let id;try{id=await identify(selected);}catch{id='modified:'+selected.lastModified;}
+ if(selected!==videoFile||v.error)return;
+ openNotes(id);
+ $('scanStart').disabled=false;
+});
+function openNotes(id){
+ fingerprint=id;key='smash-vod-notes:v1:'+JSON.stringify([videoFile.name,videoFile.size,fingerprint]);
+ if($('rate').value) v.playbackRate=Number($('rate').value);
+ let caveat='';
+ try{
+  const saved=localStorage.getItem(key);
+  if(saved){try{notes=restoreRows(JSON.parse(saved));}catch{caveat='保存メモを復元できませんでした。JSONのバックアップがあれば読み込んでください。';}}
+  localStorage.setItem('smash-vod-notes:probe','1');localStorage.removeItem('smash-vod-notes:probe');
+ }catch{storageOK=false;}
+ ctrl.forEach(i=>$(i).disabled=false);storageLine();render();
+ info(caveat||(notes.length?'保存済みメモを復元しました。':'動画を開きました。'));
+}
+v.addEventListener('error',()=>{if(mode==='local'&&videoFile){$('scanStart').disabled=true;ctrl.forEach(i=>$(i).disabled=true);info('再生できませんでした。MP4（H.264）など別の形式を試してください。');}});
+v.addEventListener('timeupdate',()=>{$('clock').textContent=timeLabel(v.currentTime);});
+$('back').onclick=()=>seek(v.currentTime-5);$('forward').onclick=()=>seek(v.currentTime+5);
+$('rate').onchange=()=>{v.playbackRate=Number($('rate').value);};
+$('filter').onchange=render;$('capture').onclick=capture;
+$('cancel').onclick=closeDraft;
+$('editor').onsubmit=e=>{
+ e.preventDefault();if(!draft||!validVideo())return;
+ if(draft.index===null&&notes.length>=5000){info('この動画のメモは5,000件までです。');return;}
+ const row={ms:draft.ms,tag:$('category').value,memo:$('memo').value.trim()};
+ if(draft.index===null)notes.push(row);else notes[draft.index]=row;
+ closeDraft();$('filter').value='';save();info('メモを保存しました。');$('capture').focus();
+};
+document.addEventListener('keydown',e=>{
+ if(e.defaultPrevented||e.repeat||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('input,textarea,select,[contenteditable]'))return;
+ if(e.key.toLowerCase()==='m'&&validVideo()){e.preventDefault();capture();}
+ if(!draft&&validVideo()&&/^[1-5]$/.test(e.key)&&notes.length<5000){
+  e.preventDefault();const tag=categories[Number(e.key)-1];
+  notes.push({ms:Math.min(durationMs(),Math.floor(v.currentTime*1000)),tag,memo:''});
+  $('filter').value='';save();info('タグを記録：'+tag);
+ }
+});
+$('export').onclick=()=>{
+ if(!validVideo())return;
+ const blob=new Blob([JSON.stringify(bundle(),null,2)],{type:'application/json'});
+ const link=document.createElement('a'), href=URL.createObjectURL(blob);
+ link.href=href;link.download=videoFile.name.replace(/\.[^.]+$/,'')+'-対戦メモ.json';
+ document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(href),1500);
+ info('JSONのダウンロードを開始しました。保存先を確認してください。');
+};
+$('import').onclick=()=>$('backupFile').click();
+$('backupFile').onchange=async e=>{
+ const file=e.target.files[0];e.target.value='';
+ if(!file||!validVideo())return;
+ const previous=revision;
+ try{
+  if(file.size>16*1024*1024)throw Error('バックアップJSONは16 MBまでです。');
+  let raw;try{raw=JSON.parse(await file.text());}catch{throw Error('JSONを読み取れません。現在のメモは変更していません。');}
+  if(previous!==revision||!validVideo()){info('動画かメモが変更されたため、読み込みを中止しました。');return;}
+  const rows=restoreRows(raw);
+  if(!allowDraft()||(notes.length&&!confirm('現在のメモをJSONの内容に置き換えますか？')))return;
+  closeDraft();notes=rows;$('filter').value='';save();info(notes.length+'件のメモを読み込みました。');
+ }catch(err){info(err.message);}
+};
+window.addEventListener('beforeunload',e=>{if((dirty&&!storageOK)||draft){e.preventDefault();e.returnValue='';}});
+
+function parseYouTube(raw){
+ const u=new URL(raw.trim());
+ if(u.protocol!=='https:'&&u.protocol!=='http:')throw Error('YouTubeのURLを入力してください。');
+ const parts=u.pathname.split('/').filter(Boolean);
+ const host=u.hostname.toLowerCase();
+ let id=null;
+ if(host==='youtu.be')id=parts.length===1?parts[0]:null;
+ else if(['youtube.com','www.youtube.com','m.youtube.com'].includes(host)){
+  if(u.pathname==='/watch')id=u.searchParams.get('v');
+  else if(parts.length===2&&['shorts','live','embed'].includes(parts[0]))id=parts[1];
+ }
+ if(!id||!/^[\w-]{11}$/.test(id))throw Error('YouTubeの動画リンクを入力してください。再生リスト単体には対応していません。');
+ const t=u.searchParams.get('t')||u.searchParams.get('start')||'';
+ const mm=t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/);
+ const start=/^\d+$/.test(t)?Number(t):(mm?Number(mm[1]||0)*3600+Number(mm[2]||0)*60+Number(mm[3]||0):0);
+ return {id,start:Math.min(start,86400)};
+}
+function closeYouTube(){
+ ytGeneration++;
+ if(yt)safe(()=>yt.destroy());
+ yt=null;ytId=null;$('ytStage').hidden=true;$('ytExternal').hidden=true;
+}
+function loadYouTubeAPI(){
+ if(window.YT?.Player)return Promise.resolve();
+ if(ytScript)return ytScript;
+ ytScript=new Promise((resolve,reject)=>{
+  const el=document.createElement('script'),timer=setTimeout(()=>{el.remove();reject(Error('YouTubeとの接続がタイムアウトしました。'));},12000);
+  window.onYouTubeIframeAPIReady=()=>{clearTimeout(timer);resolve();};
+  el.onerror=()=>{clearTimeout(timer);el.remove();reject(Error('YouTubeに接続できません。ネット接続を確認してください。'));};
+  el.src='https://www.youtube.com/iframe_api';document.head.append(el);
+ }).catch(e=>{ytScript=null;throw e;});
+ return ytScript;
+}
+function syncYouTube(g){
+ if(g!==ytGeneration||mode!=='youtube'||!yt||!ytId)return;
+ const duration=v.duration;
+ if(!Number.isFinite(duration)||duration<=0)return;
+ if(!key){
+  videoFile={name:'YouTube-'+ytId,size:0};
+  openNotes('yt:'+ytId);
+ }
+ $('clock').textContent=timeLabel(v.currentTime);
+}
+$('ytForm').onsubmit=async e=>{
+ e.preventDefault();
+ let item;
+ try{item=parseYouTube($('ytUrl').value);}
+ catch{info('YouTubeの動画リンクを入力してください。再生リスト単体には対応していません。');return;}
+ if(location.protocol==='file:'){info('YouTubeを使うには HTML直開きではなく Start-Windows.bat から起動してください。');return;}
+ if(!allowDraft()||(dirty&&!storageOK&&!confirm('未バックアップの変更があります。動画を切り替えますか？')))return;
+ v.pause();closeDraft();cancelScan(true);closeYouTube();noteReset();
+ local.removeAttribute('src');local.load();if(url){URL.revokeObjectURL(url);url=null;}
+ mode='youtube';ytId=item.id;local.hidden=true;$('scanBox').hidden=true;videoFile=null;
+ $('movieInfo').textContent='YouTube · '+item.id;
+ $('ytExternal').href='https://www.youtube.com/watch?v='+item.id+'&t='+item.start+'s';$('ytExternal').hidden=false;
+ $('ytStage').hidden=false;$('ytStage').replaceChildren();
+ const mount=document.createElement('div');$('ytStage').append(mount);
+ info('YouTubeを読み込んでいます…');const g=ytGeneration;
+ try{
+  await loadYouTubeAPI();if(g!==ytGeneration)return;
+  yt=new YT.Player(mount,{videoId:item.id,playerVars:{origin:location.origin,playsinline:1,start:item.start,rel:0},events:{
+   onReady:()=>{if(g===ytGeneration){info('動画の再生ボタンを押すと、時刻メモを使えます。');syncYouTube(g);}},
+   onStateChange:()=>syncYouTube(g),
+   onError:event=>{if(g===ytGeneration){
+    const code=event.data;
+    info((code===101||code===150)?'この動画は埋め込み再生できません。「YouTubeで開く」を使ってください。':code===153?'YouTubeが接続元を確認できませんでした。「YouTubeで開く」を使ってください。':'この動画を再生できません。「YouTubeで開く」を使ってください。');
+   }}
+  }});
+ }catch(err){if(g===ytGeneration)info(err.message);}
+};
+setInterval(()=>{if(mode==='youtube')syncYouTube(ytGeneration);},250);
+function luminance(r,g,b){return (.299*r+.587*g+.114*b)/255;}
+function frameDifference(before,next){
+ let overall=0,flash=0;const count=next.length/4;
+ for(let i=0;i<next.length;i+=4){
+  const a=luminance(before[i],before[i+1],before[i+2]),b=luminance(next[i],next[i+1],next[i+2]);
+  overall+=Math.abs(a-b);
+  if(b>.8&&b-a>.25)flash++;
+ }
+ return overall/count+.18*flash/count;
+}
+function selectPeaks(entries){
+ const median=values=>{const s=values.slice().sort((a,b)=>a-b);return s[Math.floor(s.length/2)]||0;};
+ const baseline=median(entries.map(x=>x.score)), mad=median(entries.map(x=>Math.abs(x.score-baseline)));
+ const cut=Math.max(.105,baseline+Math.max(.045,5*mad));
+ const picks=[];
+ for(const e of entries.filter(x=>x.score>=cut).sort((a,b)=>b.score-a.score)){
+  if(!picks.some(p=>Math.abs(p.time-e.time)<2)){picks.push(e);if(picks.length===50)break;}
+ }
+ return picks.sort((a,b)=>a.time-b.time);
+}
+function waitMedia(el,event,start,job){
+ return new Promise((resolve,reject)=>{
+  let timer;
+  const cleanup=()=>{clearTimeout(timer);el.removeEventListener(event,ok);el.removeEventListener('error',fail);job.abort=null;};
+  const ok=()=>{cleanup();resolve();};
+  const fail=()=>{cleanup();reject(Error('動画のフレームを読み取れません。'))};
+  el.addEventListener(event,ok,{once:true});el.addEventListener('error',fail,{once:true});
+  timer=setTimeout(fail,6000);
+  job.abort=()=>{cleanup();reject(Error('中止'));};
+  try{start();}catch{fail();}
+ });
+}
+function cancelScan(clear=false){
+ if(scanJob){const job=scanJob;scanJob=null;job.abort?.();}
+ $('scanStop').hidden=true;$('scanStart').disabled=mode!=='local'||!validVideo();
+ if(clear){$('scanStatus').textContent='';$('scanResults').replaceChildren();}
+}
+$('scanStop').onclick=()=>{cancelScan();$('scanStatus').textContent='解析を中止しました。';};
+$('scanStart').onclick=async()=>{
+ if(mode!=='local'||!validVideo()||scanJob)return;
+ const job={abort:null}, selected=videoFile;scanJob=job;
+ const vid=document.createElement('video');vid.muted=true;vid.preload='auto';vid.playsInline=true;
+ const own=URL.createObjectURL(selected);
+ const canvas=document.createElement('canvas');canvas.width=96;canvas.height=54;
+ const cx=canvas.getContext('2d',{willReadFrequently:true});
+ const ss=$('scanStatus'), box=$('scanResults');
+ box.replaceChildren();$('scanStart').disabled=true;$('scanStop').hidden=false;ss.textContent='動画を準備中…';
+ try{
+  await waitMedia(vid,'loadeddata',()=>{vid.src=own;},job);
+  if(!cx||!Number.isFinite(vid.duration))throw Error('この動画はフレーム解析できません。');
+  const step=Math.max(.4,vid.duration/1200), changes=[];
+  let prev=null;
+  for(let t=0;t<vid.duration;t+=step){
+   if(scanJob!==job)return;
+   if(t>0)await waitMedia(vid,'seeked',()=>{vid.currentTime=t;},job);
+   cx.drawImage(vid,0,0,96,54);const pixels=cx.getImageData(0,0,96,54).data;
+   if(prev)changes.push({time:t,score:frameDifference(prev,pixels)});prev=pixels;
+   ss.textContent='画面を確認中：'+Math.round(t/vid.duration*100)+'%';
+  }
+  if(scanJob!==job)return;
+  const peaks=selectPeaks(changes);
+  for(const p of peaks){
+   const row=document.createElement('li'), jump=document.createElement('button'), add=document.createElement('button');
+   jump.textContent=timeLabel(p.time)+' · 3秒前から';jump.onclick=()=>{seek(p.time-3);v.play().catch(()=>{});};
+   add.textContent='メモにする';add.onclick=()=>{if(allowDraft()){v.pause();seek(p.time);openDraft(Math.min(durationMs(),Math.floor(p.time*1000)));}};
+   row.append(jump,' ',add);box.append(row);
+  }
+  ss.textContent=peaks.length?peaks.length+'件の画面急変候補。映像を確認して、残す場面を選んでください。':'目立つ画面変化は見つかりませんでした。';
+ }catch(err){if(scanJob===job)ss.textContent=err.message;}
+ finally{vid.removeAttribute('src');vid.load();URL.revokeObjectURL(own);if(scanJob===job)cancelScan();}
+};
+</script></body></html>
+
