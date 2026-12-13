@@ -62,11 +62,12 @@ button:not(:disabled):not(.primary):not(.marker):hover{background:var(--surface-
 
 
 .summary{border-top:1px solid var(--edge);margin-top:12px;padding-top:8px}.summary summary{font-weight:750;cursor:pointer;color:var(--accent)}.summary-answer{font:inherit;background:var(--surface);border:1px solid var(--edge);border-radius:8px;padding:10px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:340px;overflow:auto}
+.loop-panel{font-size:13px;gap:6px;padding:6px 0}.loop-panel select{padding:4px 6px}.loop-panel #loopStatus{flex:1 1 190px}.loop-panel #loopStop{font-weight:750}
 </style>
 </head>
 <body><main>
 <header>
-<div class="mast"><div class="brand"><span class="brand-icon" aria-hidden="true">VOD</span><div><div class="label">SMASH ULTIMATE / REVIEW</div><h1>対戦メモ <small>v0.7</small></h1></div></div>
+<div class="mast"><div class="brand"><span class="brand-icon" aria-hidden="true">VOD</span><div><div class="label">SMASH ULTIMATE / REVIEW</div><h1>対戦メモ <small>v0.8</small></h1></div></div>
 <div class="display-control"><label for="colorMode">配色</label><select id="colorMode"><option value="light">ライト</option><option value="dark">ダーク</option></select></div></div>
 <nav class="topnav" aria-label="ページ内メニュー"><a href="#watchArea">動画を見る</a><a href="#notesArea">対戦メモ</a><a id="profileNav" href="#profilePanel">プロファイル</a></nav>
 <p class="dim lead">動画を止めた場面にメモを残して、次の対戦前に見返す。 <small>非公式ツール・ローカル動画はアップロードしません。</small></p>
@@ -82,6 +83,13 @@ button:not(:disabled):not(.primary):not(.marker):hover{background:var(--surface-
 <p id="movieInfo" class="dim"></p>
 <video id="video" tabindex="-1" controls playsinline preload="metadata" aria-label="対戦動画"></video>
 <div class="bar"><button id="back" disabled>−5秒</button><span id="clock" class="time">00:00.0</span><button id="forward" disabled>＋5秒</button><label for="rate">速度</label><select id="rate" disabled><option value=".5">0.5倍</option><option value=".75">0.75倍</option><option value="1" selected>1倍</option><option value="1.25">1.25倍</option><option value="1.5">1.5倍</option></select><button type="button" class="timeline-switch" id="timelineToggle" aria-controls="timeline" aria-pressed="true">タイムライン：表示中</button></div>
+<div id="loopPanel" class="bar loop-panel" aria-label="ループ再生の設定">
+ <label for="loopBefore">前</label><select id="loopBefore" aria-label="ループ開始：メモの何秒前"><option value="1">1秒</option><option value="2">2秒</option><option value="3" selected>3秒</option><option value="5">5秒</option><option value="10">10秒</option></select>
+ <label for="loopAfter">後</label><select id="loopAfter" aria-label="ループ終了：メモの何秒後"><option value="1">1秒</option><option value="2" selected>2秒</option><option value="3">3秒</option><option value="5">5秒</option><option value="10">10秒</option></select>
+ <button id="loopStop" type="button" hidden>ループ解除</button>
+ <span id="loopStatus" class="dim" aria-live="polite">メモの「ループ」で前後を繰り返す</span>
+</div>
+
 <section id="timeline" class="timeline" aria-label="メモ付きタイムライン" hidden>
 <div class="track"><label for="timelineSeek">メモ付きタイムライン</label><input id="timelineSeek" class="seekbar" type="range" min="0" max="1" step="0.1" value="0"></div>
 <div class="track" id="timelineMarkers" aria-label="メモの目印"></div>
@@ -198,6 +206,7 @@ function render(){
   const add=(label,action,cls='')=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls;b.addEventListener('click',action);bar.append(b);};
   add(timeLabel(row.ms/1000),()=>{v.pause();seek(row.ms/1000);showPlayer();info('この場面に移動しました。');},'time');
   add('3秒前から',()=>{seek(row.ms/1000-3);showPlayer();v.play().catch(()=>info('再生ボタンを押してください。'));});
+  add('ループ',()=>startMemoLoop(row));
   const tag=document.createElement('span');tag.className='note-label';tag.style.setProperty('--tag-color',tagColor(row.tag));tag.textContent=row.tag;bar.append(tag);
   add('編集',()=>{if(allowDraft())openDraft(row.ms,index);});
   add('削除',()=>{
@@ -216,7 +225,7 @@ function showPlayer(){
  const bounds=player.getBoundingClientRect();
  if(bounds.top<0||bounds.bottom>window.innerHeight)player.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});
 }
-function seek(sec){if(validVideo())v.currentTime=Math.max(0,Math.min(sec,v.duration));}
+function seek(sec,keepLoop=false){if(validVideo()){if(!keepLoop)stopMemoLoop();v.currentTime=Math.max(0,Math.min(sec,v.duration));}}
 function closeDraft(){draft=null;$('editor').hidden=true;}
 function allowDraft(){return !draft||confirm('編集中のメモを破棄しますか？');}
 function openDraft(ms,index=null){
@@ -245,6 +254,7 @@ $('movie').addEventListener('change',async e=>{
  $('movieInfo').textContent=file.name;info('動画を開いています…');
 });
 function noteReset(){
+ stopMemoLoop();
  revision++;key=null;fingerprint=null;notes=[];dirty=false;$('scanStart').disabled=true;storageOK=true;ctrl.forEach(i=>$(i).disabled=true);
  $('filter').value='';$('clock').textContent='00:00.0';render();
 }
@@ -810,6 +820,54 @@ $('makeRuleSummary').onclick=()=>{
 
 
 summaryUpdate();
+
+
+
+let activeLoop=null;
+const LOOP_PREF='smash-vod-notes:loop:v1', loopChoices=[1,2,3,5,10];
+function readLoopPrefs(){
+ try{
+  const p=JSON.parse(localStorage.getItem(LOOP_PREF)||'{}');
+  if(loopChoices.includes(p.before))$('loopBefore').value=String(p.before);
+  if(loopChoices.includes(p.after))$('loopAfter').value=String(p.after);
+ }catch{}
+}
+function persistLoopPrefs(){
+ try{localStorage.setItem(LOOP_PREF,JSON.stringify({before:Number($('loopBefore').value),after:Number($('loopAfter').value)}));}catch{}
+}
+function stopMemoLoop(){
+ if(!activeLoop)return;
+ activeLoop=null;$('loopStop').hidden=true;
+ $('loopStatus').textContent='メモの「ループ」で前後を繰り返す';
+}
+function startMemoLoop(row){
+ if(!validVideo())return;
+ const duration=v.duration, center=Math.max(0,Math.min(duration,row.ms/1000));
+ const start=Math.max(0,center-Number($('loopBefore').value)),end=Math.min(duration,center+Number($('loopAfter').value));
+ if(end<=start)return;
+ activeLoop={start,end,waitUntil:performance.now()+(mode==='youtube'?500:120)};
+ $('loopStop').hidden=false;
+ $('loopStatus').textContent='ループ中：'+timeLabel(start)+'〜'+timeLabel(end);
+ seek(start,true);showPlayer();
+ v.play().catch(()=>info('動画の再生ボタンを押してください。'));
+}
+function loopPulse(){
+ const repeat=activeLoop;
+ if(!repeat||!validVideo()||performance.now()<repeat.waitUntil)return;
+ const state=mode==='youtube'?safe(()=>yt.getPlayerState(),-1):null;
+ const ended=mode==='youtube'?state===0:local.ended;
+ const playing=mode==='youtube'?state===1:!local.paused;
+ if(!ended&&!playing)return;
+ if(ended||v.currentTime>=repeat.end-.035||v.currentTime<repeat.start-.15){
+  repeat.waitUntil=performance.now()+(mode==='youtube'?500:120);
+  seek(repeat.start,true);
+  if(ended)v.play().catch(()=>{});
+ }
+}
+$('loopStop').onclick=()=>{stopMemoLoop();info('ループを解除しました。');};
+$('loopBefore').onchange=persistLoopPrefs;$('loopAfter').onchange=persistLoopPrefs;
+local.addEventListener('ended',loopPulse);
+setInterval(loopPulse,75);readLoopPrefs();
 
 
 </script></body></html>
